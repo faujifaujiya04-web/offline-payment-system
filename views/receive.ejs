@@ -1,0 +1,259 @@
+<%- include('partials/header') %>
+
+<div class="app-container">
+  <div class="page-header">
+    <a href="/dashboard" class="back-btn"><i class="fas fa-arrow-left"></i></a>
+    <h1>Receive Token</h1>
+  </div>
+
+  <!-- Method Tabs -->
+  <div class="method-tabs">
+    <button class="method-tab active" onclick="switchTab('scan')" id="tabScan">
+      <i class="fas fa-camera"></i> Scan QR
+    </button>
+    <button class="method-tab" onclick="switchTab('paste')" id="tabPaste">
+      <i class="fas fa-paste"></i> Paste Token
+    </button>
+  </div>
+
+  <!-- QR Scanner Section -->
+  <div class="receive-section" id="scanSection">
+    <div class="scanner-container">
+      <div class="scanner-frame">
+        <div class="scanner-corner tl"></div>
+        <div class="scanner-corner tr"></div>
+        <div class="scanner-corner bl"></div>
+        <div class="scanner-corner br"></div>
+        <div class="scanner-line"></div>
+        <video id="scannerVideo" autoplay playsinline></video>
+        <canvas id="scannerCanvas" style="display:none;"></canvas>
+      </div>
+      <div class="scanner-actions">
+        <button class="btn btn-primary" id="startScanBtn" onclick="startScanner()">
+          <i class="fas fa-camera"></i> Start Camera
+        </button>
+        <button class="btn btn-outline" id="stopScanBtn" onclick="stopScanner()" style="display:none;">
+          <i class="fas fa-stop"></i> Stop
+        </button>
+      </div>
+      <p class="scanner-hint"><i class="fas fa-info-circle"></i> Point camera at the sender's QR code</p>
+    </div>
+  </div>
+
+  <!-- Paste Token Section -->
+  <div class="receive-section hidden" id="pasteSection">
+    <div class="paste-container">
+      <div class="form-group">
+        <label for="tokenPaste">
+          <i class="fas fa-key"></i> Token Data
+        </label>
+        <textarea id="tokenPaste" class="token-textarea" rows="6" 
+          placeholder='Paste the token data here (JSON format)'></textarea>
+      </div>
+      <p class="paste-hint">
+        <i class="fas fa-info-circle"></i> 
+        Ask the sender to copy their token data and share it with you via Bluetooth, messaging, etc.
+      </p>
+      <button class="btn btn-primary btn-full" onclick="importToken()">
+        <i class="fas fa-download"></i> Import Token
+      </button>
+    </div>
+  </div>
+
+  <div class="spacer"></div>
+</div>
+
+<!-- Token Received Modal -->
+<div class="modal-overlay" id="receivedModal">
+  <div class="modal-card">
+    <div class="success-header">
+      <div class="success-icon pulse">
+        <i class="fas fa-arrow-down"></i>
+      </div>
+      <h3>Token Received!</h3>
+      <p class="success-amount" id="receivedAmount"></p>
+    </div>
+    <div class="token-info-card">
+      <div class="info-row">
+        <span class="info-label">From</span>
+        <span class="info-value" id="receivedFrom"></span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Token ID</span>
+        <span class="info-value" id="receivedTokenId"></span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Status</span>
+        <span class="info-value status-unredeemed">Unredeemed</span>
+      </div>
+    </div>
+    <p class="redeem-note">
+      <i class="fas fa-info-circle"></i> 
+      This token will be redeemed when you're online. Go to your wallet and tap "Redeem All".
+    </p>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-full" onclick="redeemNow()">
+        <i class="fas fa-coins"></i> Redeem Now
+      </button>
+      <button class="btn btn-outline btn-full" onclick="closeReceivedModal()">
+        <i class="fas fa-clock"></i> Redeem Later
+      </button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script>
+let scannerStream = null;
+let scanning = false;
+let receivedTokenId = null;
+
+function switchTab(tab) {
+  document.querySelectorAll('.method-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.receive-section').forEach(s => s.classList.add('hidden'));
+
+  if (tab === 'scan') {
+    document.getElementById('tabScan').classList.add('active');
+    document.getElementById('scanSection').classList.remove('hidden');
+  } else {
+    document.getElementById('tabPaste').classList.add('active');
+    document.getElementById('pasteSection').classList.remove('hidden');
+    stopScanner();
+  }
+}
+
+async function startScanner() {
+  try {
+    const video = document.getElementById('scannerVideo');
+    scannerStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment' }
+    });
+    video.srcObject = scannerStream;
+    scanning = true;
+
+    document.getElementById('startScanBtn').style.display = 'none';
+    document.getElementById('stopScanBtn').style.display = '';
+
+    requestAnimationFrame(scanFrame);
+  } catch (err) {
+    showToast('Camera access denied. Use "Paste Token" instead.', 'error');
+  }
+}
+
+function stopScanner() {
+  scanning = false;
+  if (scannerStream) {
+    scannerStream.getTracks().forEach(t => t.stop());
+    scannerStream = null;
+  }
+  document.getElementById('startScanBtn').style.display = '';
+  document.getElementById('stopScanBtn').style.display = 'none';
+}
+
+function scanFrame() {
+  if (!scanning) return;
+
+  const video = document.getElementById('scannerVideo');
+  const canvas = document.getElementById('scannerCanvas');
+  const ctx = canvas.getContext('2d');
+
+  if (video.readyState === video.HAVE_ENOUGH_DATA) {
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const code = jsQR(imageData.data, imageData.width, imageData.height, {
+      inversionAttempts: 'dontInvert'
+    });
+
+    if (code) {
+      stopScanner();
+      processScannedData(code.data);
+      return;
+    }
+  }
+
+  requestAnimationFrame(scanFrame);
+}
+
+function processScannedData(data) {
+  try {
+    const tokenData = JSON.parse(data);
+    receiveToken(tokenData);
+  } catch (e) {
+    showToast('Invalid QR code — not a valid payment token', 'error');
+    setTimeout(() => startScanner(), 2000);
+  }
+}
+
+async function importToken() {
+  const raw = document.getElementById('tokenPaste').value.trim();
+  if (!raw) return showToast('Paste token data first', 'error');
+
+  try {
+    const tokenData = JSON.parse(raw);
+    await receiveToken(tokenData);
+  } catch (e) {
+    showToast('Invalid token format. Must be valid JSON.', 'error');
+  }
+}
+
+async function receiveToken(tokenData) {
+  try {
+    const res = await fetch('/api/tokens/receive', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tokenData })
+    });
+
+    const data = await res.json();
+
+    if (data.success) {
+      receivedTokenId = data.token.token_id;
+
+      document.getElementById('receivedAmount').textContent = `₹${data.token.amount.toLocaleString('en-IN')}`;
+      document.getElementById('receivedFrom').textContent = data.token.sender_name;
+      document.getElementById('receivedTokenId').textContent = data.token.token_id.substring(0, 12) + '...';
+      document.getElementById('receivedModal').classList.add('show');
+
+      showToast(data.message, 'success');
+    } else {
+      showToast(data.error || 'Failed to receive token', 'error');
+    }
+  } catch (err) {
+    showToast('Failed to process token', 'error');
+  }
+}
+
+async function redeemNow() {
+  if (!receivedTokenId) return;
+
+  try {
+    const res = await fetch('/api/tokens/redeem', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tokenId: receivedTokenId })
+    });
+
+    const data = await res.json();
+
+    if (data.success) {
+      showToast(data.message, 'success');
+      closeReceivedModal();
+      setTimeout(() => window.location.href = '/dashboard', 1000);
+    } else {
+      showToast(data.error, 'error');
+    }
+  } catch (err) {
+    showToast('Redemption failed — try again when online', 'error');
+  }
+}
+
+function closeReceivedModal() {
+  document.getElementById('receivedModal').classList.remove('show');
+  document.getElementById('tokenPaste').value = '';
+}
+</script>
+
+<%- include('partials/nav') %>

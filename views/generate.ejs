@@ -1,0 +1,237 @@
+<%- include('partials/header') %>
+
+<div class="app-container">
+  <div class="page-header">
+    <a href="/dashboard" class="back-btn"><i class="fas fa-arrow-left"></i></a>
+    <h1>Send Money</h1>
+    <div class="balance-badge">
+      <i class="fas fa-wallet"></i> ₹<span id="currentBalance"><%= user.wallet_balance.toLocaleString('en-IN') %></span>
+    </div>
+  </div>
+
+  <!-- Amount Input -->
+  <div class="generate-section">
+    <div class="amount-display" id="amountDisplay">
+      <span class="currency-large">₹</span>
+      <span class="amount-value" id="amountValue">0</span>
+    </div>
+
+    <div class="amount-input-wrapper">
+      <input type="number" id="amountInput" class="amount-input" placeholder="Enter amount" 
+             min="1" max="50000" step="1" oninput="updateAmountDisplay()">
+    </div>
+
+    <div class="preset-amounts">
+      <button class="preset-chip" onclick="setAmount(100)">₹100</button>
+      <button class="preset-chip" onclick="setAmount(500)">₹500</button>
+      <button class="preset-chip" onclick="setAmount(1000)">₹1,000</button>
+      <button class="preset-chip" onclick="setAmount(2000)">₹2,000</button>
+      <button class="preset-chip" onclick="setAmount(5000)">₹5,000</button>
+    </div>
+  </div>
+
+  <!-- Token Security Info -->
+  <div class="security-card">
+    <div class="security-header">
+      <i class="fas fa-shield-halved"></i>
+      <span>Token Security</span>
+    </div>
+    <div class="security-features">
+      <div class="sec-feature">
+        <i class="fas fa-lock"></i>
+        <span>AES-256-GCM Encrypted</span>
+      </div>
+      <div class="sec-feature">
+        <i class="fas fa-signature"></i>
+        <span>HMAC-SHA256 Signed</span>
+      </div>
+      <div class="sec-feature">
+        <i class="fas fa-ban"></i>
+        <span>Double-spend Protected</span>
+      </div>
+      <div class="sec-feature">
+        <i class="fas fa-clock"></i>
+        <span>30-day Expiry</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generate Button -->
+  <button class="btn btn-primary btn-full btn-generate" id="generateBtn" onclick="generateToken()">
+    <i class="fas fa-bolt"></i> Generate Secure Token
+  </button>
+
+  <div class="spacer"></div>
+</div>
+
+<!-- Success Modal with QR -->
+<div class="modal-overlay" id="qrModal">
+  <div class="modal-card qr-modal">
+    <div class="success-header">
+      <div class="success-icon">
+        <i class="fas fa-check-circle"></i>
+      </div>
+      <h3>Token Generated!</h3>
+      <p class="success-amount" id="successAmount"></p>
+    </div>
+    <div class="qr-display">
+      <img id="qrCodeImg" src="" alt="QR Code" class="qr-image">
+      <p class="qr-instruction">Show this QR code to the receiver</p>
+    </div>
+    <div class="token-info-card">
+      <div class="info-row">
+        <span class="info-label">Token ID</span>
+        <span class="info-value" id="tokenIdDisplay"></span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Status</span>
+        <span class="info-value status-issued">Issued</span>
+      </div>
+      <div class="info-row">
+        <span class="info-label">Expires</span>
+        <span class="info-value" id="tokenExpiry"></span>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-primary btn-full" onclick="copyTokenData()">
+        <i class="fas fa-copy"></i> Copy Token Data
+      </button>
+      <button class="btn btn-outline btn-full" onclick="closeQrModal()">
+        <i class="fas fa-check"></i> Done
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-card">
+    <div class="loading-spinner">
+      <div class="spinner-ring"></div>
+      <i class="fas fa-lock"></i>
+    </div>
+    <p class="loading-text">Generating secure token...</p>
+    <div class="loading-steps">
+      <div class="step" id="step1"><i class="fas fa-check-circle"></i> Creating payload</div>
+      <div class="step" id="step2"><i class="fas fa-circle"></i> Encrypting (AES-256)</div>
+      <div class="step" id="step3"><i class="fas fa-circle"></i> Signing (HMAC-SHA256)</div>
+      <div class="step" id="step4"><i class="fas fa-circle"></i> Generating QR Code</div>
+    </div>
+  </div>
+</div>
+
+<script>
+let currentTokenData = null;
+
+function updateAmountDisplay() {
+  const val = document.getElementById('amountInput').value;
+  document.getElementById('amountValue').textContent = val ? parseFloat(val).toLocaleString('en-IN') : '0';
+}
+
+function setAmount(val) {
+  document.getElementById('amountInput').value = val;
+  updateAmountDisplay();
+  document.querySelectorAll('.preset-chip').forEach(c => c.classList.remove('active'));
+  event.target.classList.add('active');
+}
+
+async function generateToken() {
+  const amount = document.getElementById('amountInput').value;
+  if (!amount || amount <= 0) return showToast('Enter a valid amount', 'error');
+  if (amount > 50000) return showToast('Maximum amount is ₹50,000', 'error');
+
+  const balance = parseFloat(document.getElementById('currentBalance').textContent.replace(/,/g, ''));
+  if (amount > balance) return showToast('Insufficient balance', 'error');
+
+  // Show loading animation
+  const overlay = document.getElementById('loadingOverlay');
+  overlay.classList.add('show');
+
+  // Animate steps
+  const steps = ['step1', 'step2', 'step3', 'step4'];
+  for (let i = 0; i < steps.length; i++) {
+    await new Promise(r => setTimeout(r, 400));
+    document.getElementById(steps[i]).querySelector('i').className = 'fas fa-check-circle';
+    document.getElementById(steps[i]).classList.add('done');
+  }
+
+  try {
+    const res = await fetch('/api/tokens/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount: parseFloat(amount) })
+    });
+
+    const data = await res.json();
+    overlay.classList.remove('show');
+
+    // Reset steps
+    steps.forEach(s => {
+      document.getElementById(s).querySelector('i').className = 'fas fa-circle';
+      document.getElementById(s).classList.remove('done');
+    });
+    document.getElementById('step1').querySelector('i').className = 'fas fa-check-circle';
+
+    if (data.success) {
+      currentTokenData = data;
+
+      // Update balance
+      document.getElementById('currentBalance').textContent = data.newBalance.toLocaleString('en-IN');
+
+      // Show QR modal
+      document.getElementById('successAmount').textContent = `₹${parseFloat(amount).toLocaleString('en-IN')}`;
+      document.getElementById('qrCodeImg').src = data.qrCode;
+      document.getElementById('tokenIdDisplay').textContent = data.token.token_id.substring(0, 12) + '...';
+      document.getElementById('tokenExpiry').textContent = new Date(data.token.expires_at).toLocaleDateString('en-IN');
+      document.getElementById('qrModal').classList.add('show');
+
+      // Fraud warning
+      if (data.fraudAssessment) {
+        showToast(`⚠️ Token flagged: ${data.fraudAssessment.flags.join(', ')}`, 'warning');
+      }
+
+      showToast(`Token generated: ₹${parseFloat(amount).toLocaleString('en-IN')}`, 'success');
+    } else {
+      showToast(data.error || 'Generation failed', 'error');
+    }
+  } catch (err) {
+    overlay.classList.remove('show');
+    showToast('Failed to generate token', 'error');
+  }
+}
+
+function copyTokenData() {
+  if (!currentTokenData) return;
+
+  const tokenStr = JSON.stringify({
+    token_id: currentTokenData.token.token_id,
+    sender_id: currentTokenData.token.sender_id,
+    amount: currentTokenData.token.amount,
+    encrypted_payload: currentTokenData.token.encrypted_payload,
+    signature: currentTokenData.token.signature,
+    timestamp: currentTokenData.token.created_at,
+    expires_at: currentTokenData.token.expires_at
+  });
+
+  navigator.clipboard.writeText(tokenStr).then(() => {
+    showToast('Token data copied! Share with receiver.', 'success');
+  }).catch(() => {
+    // Fallback: create textarea
+    const ta = document.createElement('textarea');
+    ta.value = tokenStr;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    showToast('Token data copied!', 'success');
+  });
+}
+
+function closeQrModal() {
+  document.getElementById('qrModal').classList.remove('show');
+  document.getElementById('amountInput').value = '';
+  updateAmountDisplay();
+}
+</script>
+
+<%- include('partials/nav') %>

@@ -1,0 +1,96 @@
+<%- include('../partials/header') %>
+
+<div class="admin-layout">
+  <aside class="admin-sidebar" id="adminSidebar">
+    <div class="sidebar-brand">
+      <i class="fas fa-shield-halved"></i>
+      <span>SecurePay</span>
+      <small>Admin Panel</small>
+    </div>
+    <nav class="sidebar-nav">
+      <a href="/admin" class="sidebar-link"><i class="fas fa-chart-pie"></i> Dashboard</a>
+      <a href="/admin/tokens" class="sidebar-link"><i class="fas fa-coins"></i> Tokens</a>
+      <a href="/admin/alerts" class="sidebar-link"><i class="fas fa-triangle-exclamation"></i> Fraud Alerts</a>
+      <a href="/admin/users" class="sidebar-link active"><i class="fas fa-users"></i> Users</a>
+      <div class="sidebar-divider"></div>
+      <a href="/logout" class="sidebar-link"><i class="fas fa-right-from-bracket"></i> Logout</a>
+    </nav>
+  </aside>
+
+  <main class="admin-main">
+    <div class="admin-topbar">
+      <button class="sidebar-toggle" onclick="document.getElementById('adminSidebar').classList.toggle('open')">
+        <i class="fas fa-bars"></i>
+      </button>
+      <h1 class="admin-title">User Management</h1>
+      <div class="admin-user">
+        <span><%= user.name %></span>
+        <i class="fas fa-crown" style="color: #ffd700;"></i>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>User</th>
+            <th>Wallet Balance</th>
+            <th>Tokens Sent</th>
+            <th>Tokens Received</th>
+            <th>Total Sent</th>
+            <th>Total Received</th>
+            <th>Status</th>
+            <th>Joined</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% users.forEach(function(u) { %>
+            <tr class="<%= !u.is_active ? 'row-disabled' : '' %>">
+              <td>
+                <strong><%= u.name %></strong><br>
+                <small class="text-muted"><%= u.email %></small><br>
+                <small class="mono text-muted"><%= u.user_id.substring(0, 8) %>...</small>
+              </td>
+              <td class="amount">₹<%= u.wallet_balance.toLocaleString('en-IN') %></td>
+              <td><%= u.tokens_issued %></td>
+              <td><%= u.tokens_redeemed %></td>
+              <td class="amount">₹<%= u.total_sent.toLocaleString('en-IN') %></td>
+              <td class="amount">₹<%= u.total_received.toLocaleString('en-IN') %></td>
+              <td>
+                <span class="status-pill status-<%= u.is_active ? 'redeemed' : 'failed' %>">
+                  <%= u.is_active ? 'Active' : 'Disabled' %>
+                </span>
+              </td>
+              <td class="time"><%= new Date(u.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) %></td>
+              <td>
+                <button class="btn btn-xs <%= u.is_active ? 'btn-danger' : 'btn-success' %>" 
+                        onclick="toggleUser('<%= u.user_id %>', '<%= u.name %>', <%= u.is_active %>)">
+                  <i class="fas fa-<%= u.is_active ? 'ban' : 'check' %>"></i>
+                  <%= u.is_active ? 'Disable' : 'Enable' %>
+                </button>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<script>
+async function toggleUser(userId, name, isActive) {
+  const action = isActive ? 'disable' : 'enable';
+  if (!confirm(`${action.charAt(0).toUpperCase() + action.slice(1)} user "${name}"?`)) return;
+
+  const res = await fetch(`/admin/api/users/${userId}/toggle`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }
+  });
+  if ((await res.json()).success) {
+    showToast(`User ${action}d`, 'success');
+    setTimeout(() => location.reload(), 500);
+  }
+}
+</script>
+
+<%- include('../partials/nav') %>

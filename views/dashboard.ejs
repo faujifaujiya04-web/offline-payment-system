@@ -1,0 +1,277 @@
+<%- include('partials/header') %>
+
+<div class="app-container">
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="greeting">
+      <span class="greeting-text">Hello, <strong><%= user.name.split(' ')[0] %></strong></span>
+      <span class="online-status" id="onlineStatus">
+        <span class="status-dot online"></span> Online
+      </span>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="voiceBtn" onclick="startVoiceCommand()" title="Voice Command">
+        <i class="fas fa-microphone"></i>
+      </button>
+      <button class="icon-btn" onclick="syncWallet()" title="Sync">
+        <i class="fas fa-arrows-rotate"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Wallet Card -->
+  <div class="wallet-card" id="walletCard">
+    <div class="wallet-bg-pattern"></div>
+    <div class="wallet-header">
+      <span class="wallet-label">Available Balance</span>
+      <div class="wallet-chip">
+        <i class="fas fa-shield-halved"></i>
+      </div>
+    </div>
+    <div class="wallet-balance">
+      <span class="currency">₹</span>
+      <span class="amount" id="walletBalance"><%= user.wallet_balance.toLocaleString('en-IN') %></span>
+    </div>
+    <div class="wallet-footer">
+      <span class="wallet-user"><%= user.name %></span>
+      <span class="wallet-id">ID: <%= user.user_id.substring(0, 8) %>...</span>
+    </div>
+  </div>
+
+  <!-- Quick Stats -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-icon sent">
+        <i class="fas fa-arrow-up-right-from-square"></i>
+      </div>
+      <div class="stat-info">
+        <span class="stat-value">₹<%= stats.totalSent.toLocaleString('en-IN') %></span>
+        <span class="stat-label">Total Sent</span>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon received">
+        <i class="fas fa-arrow-down-to-line"></i>
+      </div>
+      <div class="stat-info">
+        <span class="stat-value">₹<%= stats.totalReceived.toLocaleString('en-IN') %></span>
+        <span class="stat-label">Total Received</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pending Tokens Alert -->
+  <% if (stats.pendingTokens > 0) { %>
+    <div class="pending-alert" id="pendingAlert">
+      <div class="pending-info">
+        <i class="fas fa-clock"></i>
+        <span><strong><%= stats.pendingTokens %></strong> unredeemed token<%= stats.pendingTokens > 1 ? 's' : '' %> waiting</span>
+      </div>
+      <button class="btn btn-sm btn-glow" onclick="redeemAll()">
+        <i class="fas fa-coins"></i> Redeem All
+      </button>
+    </div>
+  <% } %>
+
+  <!-- Quick Actions -->
+  <div class="section-header">
+    <h2>Quick Actions</h2>
+  </div>
+  <div class="actions-grid">
+    <a href="/generate" class="action-card" id="actionGenerate">
+      <div class="action-icon generate">
+        <i class="fas fa-paper-plane"></i>
+      </div>
+      <span class="action-label">Send Money</span>
+      <span class="action-desc">Generate Token</span>
+    </a>
+    <a href="/receive" class="action-card" id="actionReceive">
+      <div class="action-icon receive">
+        <i class="fas fa-qrcode"></i>
+      </div>
+      <span class="action-label">Receive</span>
+      <span class="action-desc">Scan QR Code</span>
+    </a>
+    <a href="/history" class="action-card" id="actionHistory">
+      <div class="action-icon history">
+        <i class="fas fa-clock-rotate-left"></i>
+      </div>
+      <span class="action-label">History</span>
+      <span class="action-desc">Token Log</span>
+    </a>
+    <button class="action-card" id="actionTopup" onclick="showTopup()">
+      <div class="action-icon topup">
+        <i class="fas fa-plus"></i>
+      </div>
+      <span class="action-label">Top Up</span>
+      <span class="action-desc">Add Balance</span>
+    </button>
+  </div>
+
+  <!-- Recent Sent Tokens -->
+  <% if (recentIssued.length > 0) { %>
+  <div class="section-header">
+    <h2>Recent Sent</h2>
+    <a href="/history?filter=issued" class="see-all">See all <i class="fas fa-chevron-right"></i></a>
+  </div>
+  <div class="token-list">
+    <% recentIssued.forEach(function(token) { %>
+      <div class="token-item">
+        <div class="token-avatar sent">
+          <i class="fas fa-arrow-up"></i>
+        </div>
+        <div class="token-details">
+          <span class="token-to"><%= token.receiver_name || 'Pending receiver' %></span>
+          <span class="token-time"><%= new Date(token.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) %></span>
+        </div>
+        <div class="token-right">
+          <span class="token-amount sent">-₹<%= token.amount.toLocaleString('en-IN') %></span>
+          <span class="token-status status-<%= token.status.toLowerCase() %>"><%= token.status %></span>
+        </div>
+      </div>
+    <% }); %>
+  </div>
+  <% } %>
+
+  <!-- Recent Received Tokens -->
+  <% if (recentReceived.length > 0) { %>
+  <div class="section-header">
+    <h2>Recent Received</h2>
+    <a href="/history?filter=received" class="see-all">See all <i class="fas fa-chevron-right"></i></a>
+  </div>
+  <div class="token-list">
+    <% recentReceived.forEach(function(token) { %>
+      <div class="token-item">
+        <div class="token-avatar received">
+          <i class="fas fa-arrow-down"></i>
+        </div>
+        <div class="token-details">
+          <span class="token-to"><%= token.sender_name || 'Unknown' %></span>
+          <span class="token-time"><%= new Date(token.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) %></span>
+        </div>
+        <div class="token-right">
+          <span class="token-amount received">+₹<%= token.amount.toLocaleString('en-IN') %></span>
+          <span class="token-status status-<%= token.status.toLowerCase() %>"><%= token.status %></span>
+        </div>
+      </div>
+    <% }); %>
+  </div>
+  <% } %>
+
+  <div class="spacer"></div>
+</div>
+
+<!-- Top-up Modal -->
+<div class="modal-overlay" id="topupModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h3><i class="fas fa-plus-circle"></i> Top Up Wallet</h3>
+      <button class="modal-close" onclick="closeModal('topupModal')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p class="modal-desc">Add balance to your wallet (demo mode)</p>
+      <div class="form-group">
+        <label for="topupAmount">Amount (₹)</label>
+        <input type="number" id="topupAmount" placeholder="Enter amount" min="1" max="100000">
+      </div>
+      <div class="topup-presets">
+        <button class="preset-btn" onclick="document.getElementById('topupAmount').value=500">₹500</button>
+        <button class="preset-btn" onclick="document.getElementById('topupAmount').value=1000">₹1,000</button>
+        <button class="preset-btn" onclick="document.getElementById('topupAmount').value=5000">₹5,000</button>
+        <button class="preset-btn" onclick="document.getElementById('topupAmount').value=10000">₹10,000</button>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary btn-full" onclick="processTopup()">
+        <i class="fas fa-plus"></i> Add Balance
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Voice Command Overlay -->
+<div class="modal-overlay" id="voiceModal">
+  <div class="modal-card voice-modal">
+    <div class="voice-visual">
+      <div class="voice-ring ring-1"></div>
+      <div class="voice-ring ring-2"></div>
+      <div class="voice-ring ring-3"></div>
+      <div class="voice-icon">
+        <i class="fas fa-microphone"></i>
+      </div>
+    </div>
+    <p class="voice-status" id="voiceStatus">Listening...</p>
+    <p class="voice-transcript" id="voiceTranscript"></p>
+    <button class="btn btn-outline" onclick="closeModal('voiceModal')">Cancel</button>
+  </div>
+</div>
+
+<script>
+function showTopup() {
+  document.getElementById('topupModal').classList.add('show');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+}
+
+async function processTopup() {
+  const amount = document.getElementById('topupAmount').value;
+  if (!amount || amount <= 0) return showToast('Enter a valid amount', 'error');
+
+  try {
+    const res = await fetch('/api/wallet/topup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount })
+    });
+    const data = await res.json();
+    if (data.success) {
+      document.getElementById('walletBalance').textContent = data.newBalance.toLocaleString('en-IN');
+      closeModal('topupModal');
+      showToast(`₹${parseFloat(amount).toLocaleString('en-IN')} added to wallet!`, 'success');
+    } else {
+      showToast(data.error, 'error');
+    }
+  } catch (err) {
+    showToast('Top-up failed', 'error');
+  }
+}
+
+async function redeemAll() {
+  try {
+    showToast('Redeeming tokens...', 'info');
+    const res = await fetch('/api/tokens/redeem-all', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' }
+    });
+    const data = await res.json();
+    if (data.success) {
+      document.getElementById('walletBalance').textContent = data.newBalance.toLocaleString('en-IN');
+      showToast(data.message, 'success');
+      setTimeout(() => location.reload(), 1500);
+    } else {
+      showToast(data.error, 'error');
+    }
+  } catch (err) {
+    showToast('Redemption failed', 'error');
+  }
+}
+
+async function syncWallet() {
+  try {
+    const res = await fetch('/api/wallet/balance');
+    const data = await res.json();
+    if (data.success) {
+      document.getElementById('walletBalance').textContent = data.balance.toLocaleString('en-IN');
+      showToast('Wallet synced', 'success');
+    }
+  } catch (err) {
+    showToast('Sync failed — check connection', 'error');
+  }
+}
+</script>
+
+<script src="/js/voice.js"></script>
+
+<%- include('partials/nav') %>

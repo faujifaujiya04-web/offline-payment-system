@@ -1,0 +1,247 @@
+<%- include('../partials/header') %>
+
+<div class="admin-layout">
+  <!-- Admin Sidebar -->
+  <aside class="admin-sidebar" id="adminSidebar">
+    <div class="sidebar-brand">
+      <i class="fas fa-shield-halved"></i>
+      <span>SecurePay</span>
+      <small>Admin Panel</small>
+    </div>
+    <nav class="sidebar-nav">
+      <a href="/admin" class="sidebar-link <%= currentPath === '/admin' ? 'active' : '' %>">
+        <i class="fas fa-chart-pie"></i> Dashboard
+      </a>
+      <a href="/admin/tokens" class="sidebar-link <%= currentPath === '/admin/tokens' ? 'active' : '' %>">
+        <i class="fas fa-coins"></i> Tokens
+      </a>
+      <a href="/admin/alerts" class="sidebar-link <%= currentPath === '/admin/alerts' ? 'active' : '' %>">
+        <i class="fas fa-triangle-exclamation"></i> Fraud Alerts
+        <% if (typeof fraudStats !== 'undefined' && fraudStats.unresolved > 0) { %>
+          <span class="sidebar-badge"><%= fraudStats.unresolved %></span>
+        <% } %>
+      </a>
+      <a href="/admin/users" class="sidebar-link <%= currentPath === '/admin/users' ? 'active' : '' %>">
+        <i class="fas fa-users"></i> Users
+      </a>
+      <div class="sidebar-divider"></div>
+      <a href="/logout" class="sidebar-link">
+        <i class="fas fa-right-from-bracket"></i> Logout
+      </a>
+    </nav>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="admin-main">
+    <div class="admin-topbar">
+      <button class="sidebar-toggle" onclick="document.getElementById('adminSidebar').classList.toggle('open')">
+        <i class="fas fa-bars"></i>
+      </button>
+      <h1 class="admin-title">Dashboard</h1>
+      <div class="admin-user">
+        <span><%= user.name %></span>
+        <i class="fas fa-crown" style="color: #ffd700;"></i>
+      </div>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="admin-stats-grid">
+      <div class="admin-stat-card">
+        <div class="admin-stat-icon" style="background: linear-gradient(135deg, #667eea, #764ba2);">
+          <i class="fas fa-users"></i>
+        </div>
+        <div class="admin-stat-info">
+          <span class="admin-stat-value"><%= stats.totalUsers %></span>
+          <span class="admin-stat-label">Total Users</span>
+        </div>
+      </div>
+      <div class="admin-stat-card">
+        <div class="admin-stat-icon" style="background: linear-gradient(135deg, #f093fb, #f5576c);">
+          <i class="fas fa-coins"></i>
+        </div>
+        <div class="admin-stat-info">
+          <span class="admin-stat-value"><%= stats.totalTokens %></span>
+          <span class="admin-stat-label">Total Tokens</span>
+        </div>
+      </div>
+      <div class="admin-stat-card">
+        <div class="admin-stat-icon" style="background: linear-gradient(135deg, #4facfe, #00f2fe);">
+          <i class="fas fa-check-circle"></i>
+        </div>
+        <div class="admin-stat-info">
+          <span class="admin-stat-value"><%= stats.totalRedeemed %></span>
+          <span class="admin-stat-label">Redeemed</span>
+        </div>
+      </div>
+      <div class="admin-stat-card">
+        <div class="admin-stat-icon" style="background: linear-gradient(135deg, #fa709a, #fee140);">
+          <i class="fas fa-clock"></i>
+        </div>
+        <div class="admin-stat-info">
+          <span class="admin-stat-value"><%= stats.totalPending %></span>
+          <span class="admin-stat-label">Pending</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Value Cards -->
+    <div class="admin-value-row">
+      <div class="value-card issued">
+        <div class="value-header">
+          <i class="fas fa-paper-plane"></i>
+          <span>Total Issued Value</span>
+        </div>
+        <div class="value-amount">₹<%= stats.totalIssuedValue.toLocaleString('en-IN') %></div>
+      </div>
+      <div class="value-card redeemed">
+        <div class="value-header">
+          <i class="fas fa-coins"></i>
+          <span>Total Redeemed Value</span>
+        </div>
+        <div class="value-amount">₹<%= stats.totalRedeemedValue.toLocaleString('en-IN') %></div>
+      </div>
+      <div class="value-card pending">
+        <div class="value-header">
+          <i class="fas fa-hourglass-half"></i>
+          <span>Pending Value</span>
+        </div>
+        <div class="value-amount">₹<%= stats.totalPendingValue.toLocaleString('en-IN') %></div>
+      </div>
+      <div class="value-card rate">
+        <div class="value-header">
+          <i class="fas fa-chart-line"></i>
+          <span>Redemption Rate</span>
+        </div>
+        <div class="value-amount"><%= stats.redemptionRate %>%</div>
+      </div>
+    </div>
+
+    <!-- Fraud Summary -->
+    <% if (fraudStats.unresolved > 0) { %>
+    <div class="fraud-summary-card">
+      <div class="fraud-header">
+        <i class="fas fa-shield-exclamation"></i>
+        <h3>Fraud Detection Summary</h3>
+      </div>
+      <div class="fraud-stats-row">
+        <div class="fraud-stat">
+          <span class="fraud-stat-num critical"><%= fraudStats.critical %></span>
+          <span class="fraud-stat-label">Critical</span>
+        </div>
+        <div class="fraud-stat">
+          <span class="fraud-stat-num high"><%= fraudStats.high %></span>
+          <span class="fraud-stat-label">High</span>
+        </div>
+        <div class="fraud-stat">
+          <span class="fraud-stat-num total"><%= fraudStats.unresolved %></span>
+          <span class="fraud-stat-label">Unresolved</span>
+        </div>
+      </div>
+      <a href="/admin/alerts" class="btn btn-sm btn-outline" style="margin-top: 0.75rem;">
+        View All Alerts <i class="fas fa-arrow-right"></i>
+      </a>
+    </div>
+    <% } %>
+
+    <!-- Recent Tokens Table -->
+    <div class="admin-section">
+      <div class="section-head">
+        <h2><i class="fas fa-clock-rotate-left"></i> Recent Tokens</h2>
+        <a href="/admin/tokens" class="btn btn-sm btn-outline">View All</a>
+      </div>
+      <div class="table-container">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>Token ID</th>
+              <th>Sender</th>
+              <th>Receiver</th>
+              <th>Amount</th>
+              <th>Status</th>
+              <th>Created</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% recentTokens.forEach(function(token) { %>
+              <tr>
+                <td class="mono"><%= token.token_id.substring(0, 8) %>...</td>
+                <td><%= token.sender_name || '-' %></td>
+                <td><%= token.receiver_name || 'Pending' %></td>
+                <td class="amount">₹<%= token.amount.toLocaleString('en-IN') %></td>
+                <td><span class="status-pill status-<%= token.status.toLowerCase() %>"><%= token.status %></span></td>
+                <td class="time"><%= new Date(token.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) %></td>
+                <td>
+                  <% if (token.status !== 'Redeemed' && token.status !== 'Failed') { %>
+                    <button class="btn btn-xs btn-danger" onclick="flagToken('<%= token.token_id %>')" title="Flag">
+                      <i class="fas fa-flag"></i>
+                    </button>
+                  <% } else { %>
+                    <span class="text-muted">—</span>
+                  <% } %>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Top Senders -->
+    <% if (topSenders.length > 0) { %>
+    <div class="admin-section">
+      <div class="section-head">
+        <h2><i class="fas fa-ranking-star"></i> Top Senders</h2>
+      </div>
+      <div class="table-container">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>User</th>
+              <th>Tokens Issued</th>
+              <th>Total Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% topSenders.forEach(function(sender, i) { %>
+              <tr>
+                <td><%= i + 1 %></td>
+                <td>
+                  <strong><%= sender.name %></strong><br>
+                  <small class="text-muted"><%= sender.email %></small>
+                </td>
+                <td><%= sender.token_count %></td>
+                <td class="amount">₹<%= sender.total_amount.toLocaleString('en-IN') %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <% } %>
+
+  </main>
+</div>
+
+<script>
+async function flagToken(tokenId) {
+  if (!confirm('Flag this token as suspicious?')) return;
+  try {
+    const res = await fetch(`/admin/api/tokens/${tokenId}/flag`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason: 'Manually flagged by admin' })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast('Token flagged', 'success');
+      setTimeout(() => location.reload(), 1000);
+    }
+  } catch (err) {
+    showToast('Failed to flag token', 'error');
+  }
+}
+</script>
+
+<%- include('../partials/nav') %>

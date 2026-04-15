@@ -1,0 +1,162 @@
+<%- include('partials/header') %>
+
+<div class="app-container">
+  <div class="page-header">
+    <a href="/dashboard" class="back-btn">
+      <i class="fas fa-arrow-left"></i>
+    </a>
+    <h1>Send Token</h1>
+  </div>
+
+  <!-- Amount + Status -->
+  <div class="send-info-card">
+    <div class="send-amount">
+      ₹<%= token && token.amount ? token.amount.toLocaleString('en-IN') : 0 %>
+    </div>
+    <div class="send-status">
+      <span
+        class="status-badge status-<%= token && token.status ? token.status.toLowerCase() : 'pending' %>"
+      >
+        <%= token && token.status ? token.status : 'Pending' %>
+      </span>
+    </div>
+  </div>
+
+  <!-- QR Section -->
+  <div class="qr-display large">
+    <p class="qr-label">Show this QR code to the receiver</p>
+
+    <div class="qr-code-wrapper">
+      <div class="qr-loading" id="qrLoading">
+        <div class="spinner-ring small"></div>
+        <span>Loading QR...</span>
+      </div>
+
+      <img
+        id="qrCodeImg"
+        src=""
+        alt="Payment Token QR"
+        class="qr-image"
+        style="display: none"
+      />
+    </div>
+
+    <p class="qr-help">
+      <i class="fas fa-mobile-screen"></i>
+      Receiver scans this with SecurePay app
+    </p>
+  </div>
+
+  <!-- Token Info -->
+  <div class="token-info-card">
+    <div class="info-row">
+      <span class="info-label">Token ID</span>
+      <span class="info-value">
+        <%= token && token.token_id ? token.token_id.substring(0, 16) : 'N/A'
+        %>...
+      </span>
+    </div>
+
+    <div class="info-row">
+      <span class="info-label">Amount</span>
+      <span class="info-value">
+        ₹<%= token && token.amount ? token.amount.toLocaleString('en-IN') : 0 %>
+      </span>
+    </div>
+
+    <div class="info-row">
+      <span class="info-label">Created</span>
+      <span class="info-value">
+        <%= token && token.created_at ? new
+        Date(token.created_at).toLocaleString('en-IN') : 'N/A' %>
+      </span>
+    </div>
+
+    <div class="info-row">
+      <span class="info-label">Expires</span>
+      <span class="info-value">
+        <%= token && token.expires_at ? new
+        Date(token.expires_at).toLocaleDateString('en-IN') : 'N/A' %>
+      </span>
+    </div>
+
+    <div class="info-row">
+      <span class="info-label">Encryption</span>
+      <span class="info-value">
+        <i class="fas fa-lock" style="color: var(--success)"></i> AES-256-GCM
+      </span>
+    </div>
+
+    <div class="info-row">
+      <span class="info-label">Signature</span>
+      <span class="info-value">
+        <i class="fas fa-signature" style="color: var(--success)"></i>
+        HMAC-SHA256
+      </span>
+    </div>
+  </div>
+
+  <!-- Copy Button -->
+  <button class="btn btn-primary btn-full" onclick="copyToken()">
+    <i class="fas fa-copy"></i> Copy Token Data (Bluetooth Sim)
+  </button>
+
+  <!-- Back -->
+  <a
+    href="/dashboard"
+    class="btn btn-outline btn-full"
+    style="margin-top: 10px"
+  >
+    <i class="fas fa-arrow-left"></i> Back to Wallet
+  </a>
+
+  <div class="spacer"></div>
+</div>
+
+<script>
+  // SAFE TOKEN OBJECT (No EJS errors)
+  const tokenData = JSON.parse('<%- JSON.stringify(token).replace(/\'/g, "\\\\'") %>');
+
+  // LOAD QR CODE
+  (async function () {
+    try {
+      const res = await fetch('/api/tokens/' + tokenData.token_id + '/qr');
+      const data = await res.json();
+
+      if (data && data.success && data.qrCode) {
+        const img = document.getElementById("qrCodeImg");
+        img.src = data.qrCode;
+        img.style.display = "block";
+
+        document.getElementById("qrLoading").style.display = "none";
+      } else {
+        document.getElementById("qrLoading").innerHTML = "<span>QR not available</span>";
+      }
+    } catch (err) {
+      document.getElementById("qrLoading").innerHTML = "<span>Failed to load QR</span>";
+      console.error(err);
+    }
+  })();
+
+  // COPY TOKEN
+  function copyToken() {
+    const tokenStr = JSON.stringify(tokenData, null, 2);
+
+    navigator.clipboard.writeText(tokenStr)
+      .then(() => {
+        showToast("Token copied successfully!", "success");
+      })
+      .catch(() => {
+        // Fallback
+        const ta = document.createElement('textarea');
+        ta.value = tokenStr;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast("Token copied!", "success");
+      });
+  }
+</script>
+
+<%- include('partials/nav') %>

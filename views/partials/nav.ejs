@@ -1,0 +1,32 @@
+<% if (typeof user !== 'undefined' && user && user.role !== 'admin') { %>
+<nav class="bottom-nav" id="bottomNav">
+  <a href="/dashboard" class="nav-item <%= currentPath === '/dashboard' ? 'active' : '' %>" id="navHome">
+    <i class="fas fa-wallet"></i>
+    <span>Wallet</span>
+  </a>
+  <a href="/generate" class="nav-item <%= currentPath === '/generate' ? 'active' : '' %>" id="navGenerate">
+    <i class="fas fa-plus-circle"></i>
+    <span>Send</span>
+  </a>
+  <a href="/receive" class="nav-item nav-scan <%= currentPath === '/receive' ? 'active' : '' %>" id="navReceive">
+    <div class="scan-btn">
+      <i class="fas fa-qrcode"></i>
+    </div>
+    <span>Scan</span>
+  </a>
+  <a href="/history" class="nav-item <%= currentPath === '/history' ? 'active' : '' %>" id="navHistory">
+    <i class="fas fa-clock-rotate-left"></i>
+    <span>History</span>
+  </a>
+  <a href="/logout" class="nav-item" id="navLogout">
+    <i class="fas fa-right-from-bracket"></i>
+    <span>Logout</span>
+  </a>
+</nav>
+<% } %>
+
+  <div id="toast-container"></div>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>

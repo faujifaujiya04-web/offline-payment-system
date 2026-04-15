@@ -1,0 +1,126 @@
+<%- include('partials/header') %>
+
+<div class="app-container">
+  <div class="page-header">
+    <a href="/dashboard" class="back-btn"><i class="fas fa-arrow-left"></i></a>
+    <h1>Token History</h1>
+  </div>
+
+  <!-- Filter Tabs -->
+  <div class="method-tabs">
+    <a href="/history?filter=all" class="method-tab <%= filter === 'all' ? 'active' : '' %>">
+      <i class="fas fa-list"></i> All
+    </a>
+    <a href="/history?filter=issued" class="method-tab <%= filter === 'issued' ? 'active' : '' %>">
+      <i class="fas fa-arrow-up"></i> Sent
+    </a>
+    <a href="/history?filter=received" class="method-tab <%= filter === 'received' ? 'active' : '' %>">
+      <i class="fas fa-arrow-down"></i> Received
+    </a>
+  </div>
+
+  <!-- Issued Tokens -->
+  <% if ((filter === 'all' || filter === 'issued') && issuedTokens.length > 0) { %>
+    <div class="section-header">
+      <h2><i class="fas fa-arrow-up-right-from-square"></i> Sent Tokens</h2>
+      <span class="badge"><%= issuedTokens.length %></span>
+    </div>
+    <div class="token-list">
+      <% issuedTokens.forEach(function(token) { %>
+        <div class="token-item history-item">
+          <div class="token-avatar sent">
+            <i class="fas fa-arrow-up"></i>
+          </div>
+          <div class="token-details">
+            <span class="token-to">To: <%= token.receiver_name || 'Pending' %></span>
+            <span class="token-time">
+              <%= new Date(token.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) %>
+            </span>
+            <span class="token-id-small">ID: <%= token.token_id.substring(0, 8) %>...</span>
+          </div>
+          <div class="token-right">
+            <span class="token-amount sent">-₹<%= token.amount.toLocaleString('en-IN') %></span>
+            <span class="token-status status-<%= token.status.toLowerCase() %>"><%= token.status %></span>
+          </div>
+        </div>
+      <% }); %>
+    </div>
+  <% } %>
+
+  <!-- Received Tokens -->
+  <% if ((filter === 'all' || filter === 'received') && receivedTokens.length > 0) { %>
+    <div class="section-header">
+      <h2><i class="fas fa-arrow-down-to-line"></i> Received Tokens</h2>
+      <span class="badge"><%= receivedTokens.length %></span>
+    </div>
+    <div class="token-list">
+      <% receivedTokens.forEach(function(token) { %>
+        <div class="token-item history-item">
+          <div class="token-avatar received">
+            <i class="fas fa-arrow-down"></i>
+          </div>
+          <div class="token-details">
+            <span class="token-to">From: <%= token.sender_name || 'Unknown' %></span>
+            <span class="token-time">
+              <%= new Date(token.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) %>
+            </span>
+            <span class="token-id-small">ID: <%= token.token_id.substring(0, 8) %>...</span>
+            <% if (token.redemption_id) { %>
+              <span class="token-id-small">Redemption: <%= token.redemption_id %></span>
+            <% } %>
+          </div>
+          <div class="token-right">
+            <span class="token-amount received">+₹<%= token.amount.toLocaleString('en-IN') %></span>
+            <span class="token-status status-<%= token.status.toLowerCase() %>"><%= token.status %></span>
+            <% if (token.status === 'Unredeemed') { %>
+              <button class="btn btn-xs btn-glow" onclick="redeemToken('<%= token.token_id %>')">Redeem</button>
+            <% } %>
+          </div>
+        </div>
+      <% }); %>
+    </div>
+  <% } %>
+
+  <!-- Empty State -->
+  <% if (
+    (filter === 'all' && issuedTokens.length === 0 && receivedTokens.length === 0) ||
+    (filter === 'issued' && issuedTokens.length === 0) ||
+    (filter === 'received' && receivedTokens.length === 0)
+  ) { %>
+    <div class="empty-state">
+      <div class="empty-icon">
+        <i class="fas fa-inbox"></i>
+      </div>
+      <h3>No tokens yet</h3>
+      <p>Your token history will appear here</p>
+      <a href="/generate" class="btn btn-primary">
+        <i class="fas fa-plus"></i> Generate First Token
+      </a>
+    </div>
+  <% } %>
+
+  <div class="spacer"></div>
+</div>
+
+<script>
+async function redeemToken(tokenId) {
+  try {
+    const res = await fetch('/api/tokens/redeem', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tokenId })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast(data.message, 'success');
+      setTimeout(() => location.reload(), 1000);
+    } else {
+      showToast(data.error, 'error');
+    }
+  } catch (err) {
+    showToast('Redemption failed', 'error');
+  }
+}
+</script>
+
+<%- include('partials/nav') %>

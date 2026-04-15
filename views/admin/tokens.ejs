@@ -1,0 +1,137 @@
+<%- include('../partials/header') %>
+
+<div class="admin-layout">
+  <aside class="admin-sidebar" id="adminSidebar">
+    <div class="sidebar-brand">
+      <i class="fas fa-shield-halved"></i>
+      <span>SecurePay</span>
+      <small>Admin Panel</small>
+    </div>
+    <nav class="sidebar-nav">
+      <a href="/admin" class="sidebar-link"><i class="fas fa-chart-pie"></i> Dashboard</a>
+      <a href="/admin/tokens" class="sidebar-link active"><i class="fas fa-coins"></i> Tokens</a>
+      <a href="/admin/alerts" class="sidebar-link"><i class="fas fa-triangle-exclamation"></i> Fraud Alerts</a>
+      <a href="/admin/users" class="sidebar-link"><i class="fas fa-users"></i> Users</a>
+      <div class="sidebar-divider"></div>
+      <a href="/logout" class="sidebar-link"><i class="fas fa-right-from-bracket"></i> Logout</a>
+    </nav>
+  </aside>
+
+  <main class="admin-main">
+    <div class="admin-topbar">
+      <button class="sidebar-toggle" onclick="document.getElementById('adminSidebar').classList.toggle('open')">
+        <i class="fas fa-bars"></i>
+      </button>
+      <h1 class="admin-title">Token Management</h1>
+      <div class="admin-user">
+        <span><%= user.name %></span>
+        <i class="fas fa-crown" style="color: #ffd700;"></i>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="admin-filters">
+      <form method="GET" action="/admin/tokens" class="filter-form">
+        <select name="status" class="filter-select" onchange="this.form.submit()">
+          <option value="all" <%= filters.status === 'all' ? 'selected' : '' %>>All Status</option>
+          <option value="Issued" <%= filters.status === 'Issued' ? 'selected' : '' %>>Issued</option>
+          <option value="Sent" <%= filters.status === 'Sent' ? 'selected' : '' %>>Sent</option>
+          <option value="Unredeemed" <%= filters.status === 'Unredeemed' ? 'selected' : '' %>>Unredeemed</option>
+          <option value="Redeemed" <%= filters.status === 'Redeemed' ? 'selected' : '' %>>Redeemed</option>
+          <option value="Expired" <%= filters.status === 'Expired' ? 'selected' : '' %>>Expired</option>
+          <option value="Failed" <%= filters.status === 'Failed' ? 'selected' : '' %>>Failed</option>
+          <option value="Flagged" <%= filters.status === 'Flagged' ? 'selected' : '' %>>Flagged</option>
+        </select>
+        <input type="text" name="search" class="filter-input" placeholder="Search tokens, users..." value="<%= filters.search %>">
+        <button type="submit" class="btn btn-sm btn-primary"><i class="fas fa-search"></i></button>
+      </form>
+      <span class="filter-result"><%= pagination.total %> tokens found</span>
+    </div>
+
+    <!-- Tokens Table -->
+    <div class="table-container">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>Token ID</th>
+            <th>Sender</th>
+            <th>Receiver</th>
+            <th>Amount</th>
+            <th>Status</th>
+            <th>Fraud Score</th>
+            <th>Created</th>
+            <th>Redeemed</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% tokens.forEach(function(token) { %>
+            <tr class="<%= token.fraud_score >= 0.5 ? 'row-flagged' : '' %>">
+              <td class="mono" title="<%= token.token_id %>"><%= token.token_id.substring(0, 10) %>...</td>
+              <td>
+                <strong><%= token.sender_name || '-' %></strong><br>
+                <small class="text-muted"><%= token.sender_email || '' %></small>
+              </td>
+              <td>
+                <strong><%= token.receiver_name || 'Pending' %></strong><br>
+                <small class="text-muted"><%= token.receiver_email || '' %></small>
+              </td>
+              <td class="amount">₹<%= token.amount.toLocaleString('en-IN') %></td>
+              <td><span class="status-pill status-<%= token.status.toLowerCase() %>"><%= token.status %></span></td>
+              <td>
+                <% if (token.fraud_score >= 0.8) { %>
+                  <span class="fraud-badge critical"><%= (token.fraud_score * 100).toFixed(0) %>%</span>
+                <% } else if (token.fraud_score >= 0.5) { %>
+                  <span class="fraud-badge high"><%= (token.fraud_score * 100).toFixed(0) %>%</span>
+                <% } else if (token.fraud_score > 0) { %>
+                  <span class="fraud-badge low"><%= (token.fraud_score * 100).toFixed(0) %>%</span>
+                <% } else { %>
+                  <span class="text-muted">Clean</span>
+                <% } %>
+              </td>
+              <td class="time"><%= new Date(token.created_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) %></td>
+              <td class="time"><%= token.redeemed_at ? new Date(token.redeemed_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : '—' %></td>
+              <td class="actions-cell">
+                <% if (token.status !== 'Redeemed' && token.status !== 'Failed') { %>
+                  <button class="btn btn-xs btn-warning" onclick="flagToken('<%= token.token_id %>')" title="Flag"><i class="fas fa-flag"></i></button>
+                  <button class="btn btn-xs btn-danger" onclick="blockToken('<%= token.token_id %>')" title="Block"><i class="fas fa-ban"></i></button>
+                <% } %>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <% if (pagination.totalPages > 1) { %>
+    <div class="pagination">
+      <% for (let i = 1; i <= pagination.totalPages; i++) { %>
+        <a href="/admin/tokens?page=<%= i %>&status=<%= filters.status %>&search=<%= filters.search %>" 
+           class="page-btn <%= i === pagination.page ? 'active' : '' %>"><%= i %></a>
+      <% } %>
+    </div>
+    <% } %>
+  </main>
+</div>
+
+<script>
+async function flagToken(tokenId) {
+  if (!confirm('Flag this token as suspicious?')) return;
+  const res = await fetch(`/admin/api/tokens/${tokenId}/flag`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason: 'Manually flagged' })
+  });
+  if ((await res.json()).success) { showToast('Token flagged', 'success'); setTimeout(() => location.reload(), 500); }
+}
+
+async function blockToken(tokenId) {
+  if (!confirm('Block this token? This will prevent redemption.')) return;
+  const res = await fetch(`/admin/api/tokens/${tokenId}/block`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }
+  });
+  if ((await res.json()).success) { showToast('Token blocked', 'success'); setTimeout(() => location.reload(), 500); }
+}
+</script>
+
+<%- include('../partials/nav') %>

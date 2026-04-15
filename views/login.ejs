@@ -1,0 +1,86 @@
+<%- include('partials/header') %>
+
+<div class="auth-container">
+  <div class="auth-card">
+    <div class="auth-logo">
+      <div class="logo-icon">
+        <i class="fas fa-shield-halved"></i>
+      </div>
+      <h1>SecurePay</h1>
+      <p class="tagline">Offline Token Payment System</p>
+    </div>
+
+    <% if (error) { %>
+      <div class="alert alert-error">
+        <i class="fas fa-circle-exclamation"></i>
+        <%= error %>
+      </div>
+    <% } %>
+
+    <form action="/auth/login" method="POST" class="auth-form" id="loginForm">
+      <div class="form-group">
+        <label for="email">
+          <i class="fas fa-envelope"></i> Email
+        </label>
+        <input type="email" id="email" name="email" placeholder="Enter your email" required autocomplete="email">
+      </div>
+
+      <div class="form-group">
+        <label for="password">
+          <i class="fas fa-lock"></i> Password
+        </label>
+        <div class="password-wrapper">
+          <input type="password" id="password" name="password" placeholder="Enter your password" required autocomplete="current-password">
+          <button type="button" class="password-toggle" onclick="togglePassword(this)" aria-label="Toggle password visibility">
+            <i class="fas fa-eye"></i>
+          </button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-full" id="loginBtn">
+        <i class="fas fa-right-to-bracket"></i> Sign In
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      <p>Don't have an account? <a href="/register">Create one</a></p>
+    </div>
+
+    <div class="demo-credentials">
+      <p class="demo-title"><i class="fas fa-flask"></i> Demo Accounts</p>
+      <div class="demo-grid">
+        <button class="demo-btn" onclick="fillDemo('alice@demo.com', 'password123')">
+          <strong>Alice</strong> ₹10,000
+        </button>
+        <button class="demo-btn" onclick="fillDemo('bob@demo.com', 'password123')">
+          <strong>Bob</strong> ₹5,000
+        </button>
+        <button class="demo-btn demo-admin" onclick="fillDemo('admin@securepay.com', 'admin123')">
+          <strong>Admin</strong> <i class="fas fa-crown"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function fillDemo(email, password) {
+  document.getElementById('email').value = email;
+  document.getElementById('password').value = password;
+  document.getElementById('loginForm').submit();
+}
+
+function togglePassword(btn) {
+  const input = btn.previousElementSibling;
+  const icon = btn.querySelector('i');
+  if (input.type === 'password') {
+    input.type = 'text';
+    icon.className = 'fas fa-eye-slash';
+  } else {
+    input.type = 'password';
+    icon.className = 'fas fa-eye';
+  }
+}
+</script>
+
+<%- include('partials/nav') %>

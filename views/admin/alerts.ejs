@@ -1,0 +1,170 @@
+<%- include('../partials/header') %>
+
+<div class="admin-layout">
+  <aside class="admin-sidebar" id="adminSidebar">
+    <div class="sidebar-brand">
+      <i class="fas fa-shield-halved"></i>
+      <span>SecurePay</span>
+      <small>Admin Panel</small>
+    </div>
+    <nav class="sidebar-nav">
+      <a href="/admin" class="sidebar-link"><i class="fas fa-chart-pie"></i> Dashboard</a>
+      <a href="/admin/tokens" class="sidebar-link"><i class="fas fa-coins"></i> Tokens</a>
+      <a href="/admin/alerts" class="sidebar-link active">
+        <i class="fas fa-triangle-exclamation"></i> Fraud Alerts
+        <% if (fraudStats.unresolved > 0) { %>
+          <span class="sidebar-badge"><%= fraudStats.unresolved %></span>
+        <% } %>
+      </a>
+      <a href="/admin/users" class="sidebar-link"><i class="fas fa-users"></i> Users</a>
+      <div class="sidebar-divider"></div>
+      <a href="/logout" class="sidebar-link"><i class="fas fa-right-from-bracket"></i> Logout</a>
+    </nav>
+  </aside>
+
+  <main class="admin-main">
+    <div class="admin-topbar">
+      <button class="sidebar-toggle" onclick="document.getElementById('adminSidebar').classList.toggle('open')">
+        <i class="fas fa-bars"></i>
+      </button>
+      <h1 class="admin-title">Fraud Detection Alerts</h1>
+      <div class="admin-user">
+        <span><%= user.name %></span>
+        <i class="fas fa-crown" style="color: #ffd700;"></i>
+      </div>
+    </div>
+
+    <!-- Fraud Stats Cards -->
+    <div class="admin-stats-grid four-col">
+      <div class="admin-stat-card">
+        <div class="admin-stat-icon" style="background: linear-gradient(135deg, #f5576c, #ff6b6b);">
+          <i class="fas fa-skull-crossbones"></i>
+        </div>
+        <div class="admin-stat-info">
+          <span class="admin-stat-value"><%= fraudStats.critical %></span>
+          <span class="admin-stat-label">Critical</span>
+        </div>
+      </div>
+      <div class="admin-stat-card">
+        <div class="admin-stat-icon" style="background: linear-gradient(135deg, #f093fb, #f5576c);">
+          <i class="fas fa-exclamation-triangle"></i>
+        </div>
+        <div class="admin-stat-info">
+          <span class="admin-stat-value"><%= fraudStats.high %></span>
+          <span class="admin-stat-label">High Risk</span>
+        </div>
+      </div>
+      <div class="admin-stat-card">
+        <div class="admin-stat-icon" style="background: linear-gradient(135deg, #ffecd2, #fcb69f);">
+          <i class="fas fa-bell"></i>
+        </div>
+        <div class="admin-stat-info">
+          <span class="admin-stat-value"><%= fraudStats.unresolved %></span>
+          <span class="admin-stat-label">Unresolved</span>
+        </div>
+      </div>
+      <div class="admin-stat-card">
+        <div class="admin-stat-icon" style="background: linear-gradient(135deg, #a8edea, #fed6e3);">
+          <i class="fas fa-shield-check"></i>
+        </div>
+        <div class="admin-stat-info">
+          <span class="admin-stat-value"><%= fraudStats.total %></span>
+          <span class="admin-stat-label">Total Alerts</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Alert Types Breakdown -->
+    <% if (fraudStats.byType.length > 0) { %>
+    <div class="admin-section">
+      <div class="section-head">
+        <h2><i class="fas fa-chart-bar"></i> Alert Types</h2>
+      </div>
+      <div class="alert-types-grid">
+        <% fraudStats.byType.forEach(function(type) { %>
+          <div class="alert-type-card">
+            <div class="alert-type-icon">
+              <% if (type.alert_type === 'VELOCITY_BREACH') { %>
+                <i class="fas fa-bolt" style="color: #f5576c;"></i>
+              <% } else if (type.alert_type === 'HIGH_VALUE') { %>
+                <i class="fas fa-money-bill-wave" style="color: #ffd700;"></i>
+              <% } else if (type.alert_type === 'STRUCTURING') { %>
+                <i class="fas fa-cubes" style="color: #667eea;"></i>
+              <% } else if (type.alert_type === 'DOUBLE_SPEND') { %>
+                <i class="fas fa-copy" style="color: #ff6b6b;"></i>
+              <% } else if (type.alert_type === 'DAILY_LIMIT') { %>
+                <i class="fas fa-calendar-xmark" style="color: #ffa726;"></i>
+              <% } else { %>
+                <i class="fas fa-flag" style="color: #ab47bc;"></i>
+              <% } %>
+            </div>
+            <div class="alert-type-info">
+              <span class="alert-type-name"><%= type.alert_type.replace(/_/g, ' ') %></span>
+              <span class="alert-type-count"><%= type.count %> alerts</span>
+            </div>
+          </div>
+        <% }); %>
+      </div>
+    </div>
+    <% } %>
+
+    <!-- Alerts List -->
+    <div class="admin-section">
+      <div class="section-head">
+        <h2><i class="fas fa-list"></i> All Alerts</h2>
+      </div>
+      <% if (alerts.length === 0) { %>
+        <div class="empty-state admin-empty">
+          <div class="empty-icon"><i class="fas fa-shield-check"></i></div>
+          <h3>No fraud alerts</h3>
+          <p>The system is clean — no suspicious activity detected.</p>
+        </div>
+      <% } else { %>
+        <div class="alerts-list">
+          <% alerts.forEach(function(alert) { %>
+            <div class="alert-card severity-<%= alert.severity.toLowerCase() %> <%= alert.is_resolved ? 'resolved' : '' %>">
+              <div class="alert-severity">
+                <span class="severity-badge severity-<%= alert.severity.toLowerCase() %>"><%= alert.severity %></span>
+              </div>
+              <div class="alert-content">
+                <div class="alert-title">
+                  <strong><%= alert.alert_type.replace(/_/g, ' ') %></strong>
+                  <% if (alert.is_resolved) { %><span class="resolved-badge">Resolved</span><% } %>
+                </div>
+                <p class="alert-desc"><%= alert.description %></p>
+                <div class="alert-meta">
+                  <span><i class="fas fa-user"></i> <%= alert.user_name || 'Unknown' %> (<%= alert.user_email || '' %>)</span>
+                  <span><i class="fas fa-clock"></i> <%= new Date(alert.created_at).toLocaleString('en-IN') %></span>
+                  <% if (alert.token_id) { %>
+                    <span><i class="fas fa-key"></i> Token: <%= alert.token_id.substring(0, 8) %>...</span>
+                  <% } %>
+                </div>
+              </div>
+              <div class="alert-actions">
+                <% if (!alert.is_resolved) { %>
+                  <button class="btn btn-xs btn-success" onclick="resolveAlert('<%= alert.alert_id %>')">
+                    <i class="fas fa-check"></i> Resolve
+                  </button>
+                <% } %>
+              </div>
+            </div>
+          <% }); %>
+        </div>
+      <% } %>
+    </div>
+  </main>
+</div>
+
+<script>
+async function resolveAlert(alertId) {
+  const res = await fetch(`/admin/api/alerts/${alertId}/resolve`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }
+  });
+  if ((await res.json()).success) {
+    showToast('Alert resolved', 'success');
+    setTimeout(() => location.reload(), 500);
+  }
+}
+</script>
+
+<%- include('../partials/nav') %>
